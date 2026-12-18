@@ -94,7 +94,8 @@ intellijPlatform {
             <ul>
                 <li>You see every file in a tree before the plugin writes anything.</li>
                 <li>Nx also edits <code>nx.json</code>, <code>package.json</code>, the lockfile and <code>.prettierignore</code>
-                    when it generates a library. The generated library works without those edits, so the plugin undoes them.</li>
+                    when it generates a library. The plugin undoes the edits to those four files,
+                    because the generated library works without them.</li>
                 <li>If you cancel, or nx fails, the plugin puts the workspace back the way it was.</li>
             </ul>
 
