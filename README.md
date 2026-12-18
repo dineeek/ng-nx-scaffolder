@@ -61,7 +61,7 @@ Always generates: container component (`.ts`, `.html`, `.scss`, `.spec.ts`), map
 
 | Create | Preview | Generated |
 |-|-|-|
-| ![Create](assets/screenshots/feature/create.png) | ![Preview](assets/screenshots/feature/preview.png) | ![Generated](assets/screenshots/feature/generated.png) |
+| ![Create](assets/screenshots/marketplace/feature-dialog.png) | ![Preview](assets/screenshots/marketplace/preview.png) | ![Generated](assets/screenshots/marketplace/generated.png) |
 
 </details>
 
@@ -160,6 +160,8 @@ Nx 24 with Angular 22 creates file and class names without the type suffix, wher
 | `orders-ui.ts` | `orders.ts`, `Orders` | `orders.ts`, `Orders` |
 
 Store, mapper, model, route and util files keep their names in both styles.
+
+![The same feature library previewed on Nx 20 and on Nx 24](assets/screenshots/marketplace/naming.png)
 
 ## Settings
 

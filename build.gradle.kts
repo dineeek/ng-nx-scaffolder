@@ -54,6 +54,7 @@ intellijPlatform {
                 The plugin creates one of five library types: feature, data access, UI, model or util.
                 Nx writes the config files (tsconfig, test setup, ESLint, project.json), so they match your Nx version.
             </p>
+            <p><img src="https://raw.githubusercontent.com/dineeek/ng-nx-scaffolder/main/assets/screenshots/marketplace/preview.png" alt="File tree preview before a feature library is generated" width="640"/></p>
 
             <h3>What you get</h3>
             <ul>
@@ -76,6 +77,7 @@ intellijPlatform {
                 <li><b>Util library</b>: a utility file with a spec</li>
                 <li>Tick <b>Publishable</b> on any of them and Nx adds <code>ng-package.json</code> and <code>package.json</code></li>
             </ul>
+            <p><img src="https://raw.githubusercontent.com/dineeek/ng-nx-scaffolder/main/assets/screenshots/marketplace/feature-dialog.png" alt="New Feature Library dialog" width="640"/></p>
 
             <h3>It follows your workspace</h3>
             <ul>
@@ -89,6 +91,7 @@ intellijPlatform {
                     and Nx 24 with Angular 22. On each one the generated code compiles and its specs pass.
                     All four use npm. Yarn, pnpm and Bun are untested.</li>
             </ul>
+            <p><img src="https://raw.githubusercontent.com/dineeek/ng-nx-scaffolder/main/assets/screenshots/marketplace/naming.png" alt="The same library previewed with and without the type suffix" width="640"/></p>
 
             <h3>It leaves the workspace clean</h3>
             <ul>
