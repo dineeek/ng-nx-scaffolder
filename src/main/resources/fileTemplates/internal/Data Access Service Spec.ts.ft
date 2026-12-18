@@ -1,15 +1,16 @@
 import { TestBed } from '@angular/core/testing'
-import { HttpClientTestingModule } from '@angular/common/http/testing'
-import { ${CLASS_NAME}Service } from './${FILE_NAME}.service'
+import { provideHttpClient } from '@angular/common/http'
+import { provideHttpClientTesting } from '@angular/common/http/testing'
+import { ${SERVICE_CLASS} } from './${SERVICE_FILE}'
 
-describe('${CLASS_NAME}Service', () => {
-  let service: ${CLASS_NAME}Service
+describe('${SERVICE_CLASS}', () => {
+  let service: ${SERVICE_CLASS}
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule]
+      providers: [provideHttpClient(), provideHttpClientTesting()]
     })
-    service = TestBed.inject(${CLASS_NAME}Service)
+    service = TestBed.inject(${SERVICE_CLASS})
   })
 
   it('should be created', () => {

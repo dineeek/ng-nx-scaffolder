@@ -5,7 +5,7 @@ import { type ${FORM_INTERFACE} } from './${FORM_NAME}.model'
 @Injectable()
 export class ${FORM_CLASS} {
   private readonly form = new FormGroup<${FORM_INTERFACE}>({
-    myControl: new FormControl<string>(null)
+    myControl: new FormControl<string>('', { nonNullable: true })
   })
 
   get formGroup (): FormGroup<${FORM_INTERFACE}> {

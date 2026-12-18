@@ -3,20 +3,27 @@ package com.ngscaffolder.generators
 import com.intellij.ide.fileTemplates.FileTemplateManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.ngscaffolder.dialogs.PreviewEntry
 import com.ngscaffolder.util.NamingUtils
 import java.util.*
 
 class UiLibGenerator(private val project: Project) {
 
-    @Suppress("UNUSED_PARAMETER")
-    fun generate(libRoot: VirtualFile, name: String, prefix: String): VirtualFile {
+    fun generate(
+        libRoot: VirtualFile,
+        name: String,
+        prefix: String,
+        naming: AngularNaming = AngularNaming(hasTypeSuffix = true),
+    ): VirtualFile {
         val kebab = NamingUtils.toKebabCase(name)
-        val className = NamingUtils.toPascalCase(name)
+        val componentFile = naming.componentFile(kebab)
+        val componentClass = naming.componentClass(NamingUtils.toPascalCase(name))
 
         val props = Properties().apply {
             setProperty("PREFIX", prefix)
             setProperty("FILE_NAME", kebab)
-            setProperty("CLASS_NAME", className)
+            setProperty("COMPONENT_FILE", componentFile)
+            setProperty("COMPONENT_CLASS", componentClass)
         }
 
         val templateManager = FileTemplateManager.getInstance(project)
@@ -26,31 +33,55 @@ class UiLibGenerator(private val project: Project) {
         val componentDir = libDir.createChildDirectory(this, kebab)
 
         val componentTpl = templateManager.getInternalTemplate("Ui Example Component")
-        createFile(componentDir, "$kebab.component.ts", componentTpl.getText(props))
+        createFile(componentDir, "$componentFile.ts", componentTpl.getText(props))
 
         val htmlTpl = templateManager.getInternalTemplate("Ui Example Component HTML")
-        createFile(componentDir, "$kebab.component.html", htmlTpl.getText(props))
-        createFile(componentDir, "$kebab.component.scss", "")
+        createFile(componentDir, "$componentFile.html", htmlTpl.getText(props))
+        createFile(componentDir, "$componentFile.scss", "")
 
         val specTpl = templateManager.getInternalTemplate("Ui Example Component Spec")
-        createFile(componentDir, "$kebab.component.spec.ts", specTpl.getText(props))
+        createFile(componentDir, "$componentFile.spec.ts", specTpl.getText(props))
 
-        overwriteFile(srcDir, "index.ts", "export { ${className}Component } from './lib/$kebab/$kebab.component'\n")
+        overwriteFile(srcDir, "index.ts", "export { $componentClass } from './lib/$kebab/$componentFile'\n")
 
-        return componentDir.findChild("$kebab.component.ts")!!
+        return componentDir.findChild("$componentFile.ts")!!
+    }
+}
+
+class UiLibScaffold(
+    private val name: String,
+    override val libName: String,
+    private val prefix: String,
+    private val publishable: Boolean,
+    override val nxGenerator: String,
+) : LibScaffold {
+
+    override val typeLabel = "UI"
+    override val requiredBuildPackage = if (publishable) NG_PACKAGR else null
+
+    override fun nxArgs(relativePath: String, importPath: String, tools: WorkspaceTools): List<String> = buildNxArgs(
+        name = libName,
+        relativePath = relativePath,
+        prefix = prefix,
+        style = "scss",
+        tools = tools,
+        publishable = publishable,
+        importPath = importPath,
+    )
+
+    override fun customFiles(relativePath: String, naming: AngularNaming): List<PreviewEntry> {
+        val inputKebab = NamingUtils.toKebabCase(name)
+        val componentFile = naming.componentFile(inputKebab)
+
+        return listOf(
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$componentFile.ts"),
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$componentFile.html"),
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$componentFile.scss"),
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$componentFile.spec.ts"),
+            PreviewEntry("UPDATE", "$relativePath/src/index.ts"),
+        )
     }
 
-    private fun createFile(dir: VirtualFile, fileName: String, content: String) {
-        val file = dir.createChildData(this, fileName)
-        file.setBinaryContent(content.toByteArray())
-    }
-
-    private fun overwriteFile(dir: VirtualFile, fileName: String, content: String) {
-        val existing = dir.findChild(fileName)
-        if (existing != null) {
-            existing.setBinaryContent(content.toByteArray())
-        } else {
-            createFile(dir, fileName, content)
-        }
-    }
+    override fun generate(project: Project, libRoot: VirtualFile, naming: AngularNaming): VirtualFile =
+        UiLibGenerator(project).generate(libRoot, name, prefix, naming)
 }

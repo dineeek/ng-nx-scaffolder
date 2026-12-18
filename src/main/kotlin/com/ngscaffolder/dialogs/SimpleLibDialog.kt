@@ -6,6 +6,7 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.ngscaffolder.settings.PluginSettings
+import com.ngscaffolder.util.NamingUtils
 import javax.swing.JComponent
 import javax.swing.JTextField
 
@@ -24,6 +25,7 @@ class SimpleLibDialog(
     var addTypeSuffix: Boolean = true
 
     private lateinit var nameField: JTextField
+    private var prefixField: JTextField? = null
 
     init {
         title = dialogTitle
@@ -47,6 +49,7 @@ class SimpleLibDialog(
             row("Selector prefix:") {
                 textField()
                     .bindText(::prefix)
+                    .also { prefixField = it.component }
             }
         }
         if (typeSuffix != null) {
@@ -69,8 +72,14 @@ class SimpleLibDialog(
         if (name.isEmpty()) {
             return ValidationInfo("Name is required", nameField)
         }
-        if (!name.matches(Regex("^[a-z][a-z0-9-]*$"))) {
+        if (!NamingUtils.isKebabCase(name)) {
             return ValidationInfo("Name must be kebab-case (e.g. my-service)", nameField)
+        }
+
+        val shownPrefixField = prefixField
+
+        if (shownPrefixField != null && !NamingUtils.isKebabCase(shownPrefixField.text.trim())) {
+            return ValidationInfo(PREFIX_ERROR, shownPrefixField)
         }
         return null
     }

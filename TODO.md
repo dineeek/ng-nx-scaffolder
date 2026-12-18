@@ -13,7 +13,10 @@
 - `cmp` — standalone component decorator skeleton
 - `effect` — Angular effect() with cleanup
 
+## Windows Support
+- Run nx through `nx.cmd` and find `node.exe` without a POSIX shell
+- Test on a Windows machine before the release
+
 ## Release Automation
-- GitHub Actions workflow to publish to JetBrains Marketplace on tag push
 - Dependabot config for Gradle and plugin dependency updates
 - CHANGELOG.md for tracking releases

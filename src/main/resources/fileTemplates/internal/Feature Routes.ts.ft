@@ -1,5 +1,5 @@
 import { type Route } from '@angular/router'
-import { ${COMPONENT_CLASS} } from './container/${COMPONENT_NAME}.component'
+import { ${COMPONENT_CLASS} } from './container/${COMPONENT_FILE}'
 
 export const ${ROUTES_CONST}: Route[] = [
   {

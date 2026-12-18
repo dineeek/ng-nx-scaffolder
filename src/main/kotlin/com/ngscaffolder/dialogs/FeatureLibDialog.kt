@@ -4,8 +4,11 @@ import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
 import com.intellij.ui.dsl.builder.*
 import com.ngscaffolder.settings.PluginSettings
+import com.ngscaffolder.util.NamingUtils
 import javax.swing.JComponent
 import javax.swing.JTextField
+
+internal const val PREFIX_ERROR = "Selector prefix must be kebab-case (e.g. app)"
 
 class FeatureLibDialog : DialogWrapper(true) {
 
@@ -43,7 +46,7 @@ class FeatureLibDialog : DialogWrapper(true) {
                     val name = it.text.trim()
                     when {
                         name.isEmpty() -> ValidationInfo("Name is required", it)
-                        !name.matches(Regex("^[a-z][a-z0-9-]*$")) ->
+                        !NamingUtils.isKebabCase(name) ->
                             ValidationInfo("Name must be kebab-case (e.g. my-feature)", it)
                         else -> null
                     }
@@ -52,7 +55,7 @@ class FeatureLibDialog : DialogWrapper(true) {
                     val name = it.text.trim()
                     when {
                         name.isEmpty() -> ValidationInfo("Name is required", it)
-                        !name.matches(Regex("^[a-z][a-z0-9-]*$")) ->
+                        !NamingUtils.isKebabCase(name) ->
                             ValidationInfo("Name must be kebab-case (e.g. my-feature)", it)
                         else -> null
                     }
@@ -61,6 +64,12 @@ class FeatureLibDialog : DialogWrapper(true) {
         row("Selector prefix:") {
             textField()
                 .bindText(::prefix)
+                .validationOnInput {
+                    if (NamingUtils.isKebabCase(it.text.trim())) null else ValidationInfo(PREFIX_ERROR, it)
+                }
+                .validationOnApply {
+                    if (NamingUtils.isKebabCase(it.text.trim())) null else ValidationInfo(PREFIX_ERROR, it)
+                }
         }
         row {
             checkBox("Add type suffix (-feature)")

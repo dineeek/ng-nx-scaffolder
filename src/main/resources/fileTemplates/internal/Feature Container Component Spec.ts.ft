@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing'
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core'
-import { ${COMPONENT_CLASS} } from './${COMPONENT_NAME}.component'
+import { NO_ERRORS_SCHEMA } from '@angular/core'
+import { ${COMPONENT_CLASS} } from './${COMPONENT_FILE}'
 #if(${HAS_STORE} == "true")
 import { ${STORE_CLASS} } from '../store/${STORE_NAME}.store'
 #end
 #if(${HAS_FACADE} == "true")
-import { ${FACADE_CLASS} } from '../facade/${FACADE_NAME}.service'
+import { ${FACADE_CLASS} } from '../facade/${FACADE_FILE}'
 #end
 #if(${HAS_FORM} == "true")
-import { ${FORM_CLASS} } from '../form/${FORM_NAME}.service'
+import { ${FORM_CLASS} } from '../form/${FORM_FILE}'
 #end
 
 describe('${COMPONENT_CLASS}', () => {

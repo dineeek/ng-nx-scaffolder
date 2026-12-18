@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing'
-import { ${FORM_CLASS} } from './${FORM_NAME}.service'
+import { ${FORM_CLASS} } from './${FORM_FILE}'
 
 describe('${FORM_CLASS}', () => {
   let service: ${FORM_CLASS}

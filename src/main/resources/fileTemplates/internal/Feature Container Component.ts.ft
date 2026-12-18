@@ -1,24 +1,20 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject
-} from '@angular/core'
+import { ChangeDetectionStrategy, Component#if(${HAS_STORE} == "true" || ${HAS_FACADE} == "true" || ${HAS_FORM} == "true"), inject#end } from '@angular/core'
 #if(${HAS_STORE} == "true")
 import { ${STORE_CLASS} } from '../store/${STORE_NAME}.store'
 #end
 #if(${HAS_FACADE} == "true")
-import { ${FACADE_CLASS} } from '../facade/${FACADE_NAME}.service'
+import { ${FACADE_CLASS} } from '../facade/${FACADE_FILE}'
 #end
 #if(${HAS_FORM} == "true")
-import { ${FORM_CLASS} } from '../form/${FORM_NAME}.service'
+import { ${FORM_CLASS} } from '../form/${FORM_FILE}'
 #end
 
 @Component({
   selector: '${PREFIX}-${COMPONENT_NAME}',
   standalone: true,
   imports: [],
-  templateUrl: './${COMPONENT_NAME}.component.html',
-  styleUrls: ['./${COMPONENT_NAME}.component.scss'],
+  templateUrl: './${COMPONENT_FILE}.html',
+  styleUrls: ['./${COMPONENT_FILE}.scss'],
   providers: [#if(${HAS_STORE} == "true")${STORE_CLASS}#end#if(${HAS_STORE} == "true" && ${HAS_FACADE} == "true"), #end#if(${HAS_FACADE} == "true")${FACADE_CLASS}#end#if((${HAS_STORE} == "true" || ${HAS_FACADE} == "true") && ${HAS_FORM} == "true"), #end#if(${HAS_FORM} == "true")${FORM_CLASS}#end],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

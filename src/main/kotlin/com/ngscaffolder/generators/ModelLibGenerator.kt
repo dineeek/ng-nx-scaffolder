@@ -3,6 +3,7 @@ package com.ngscaffolder.generators
 import com.intellij.ide.fileTemplates.FileTemplateManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.ngscaffolder.dialogs.PreviewEntry
 import com.ngscaffolder.util.NamingUtils
 import java.util.*
 
@@ -30,18 +31,33 @@ class ModelLibGenerator(private val project: Project) {
 
         return modelDir.findChild("$kebab.model.ts")!!
     }
+}
 
-    private fun createFile(dir: VirtualFile, fileName: String, content: String) {
-        val file = dir.createChildData(this, fileName)
-        file.setBinaryContent(content.toByteArray())
+class ModelLibScaffold(
+    private val name: String,
+    override val libName: String,
+    private val publishable: Boolean,
+) : LibScaffold {
+
+    override val typeLabel = "model"
+    override val nxGenerator = "@nx/js:library"
+    override val requiredBuildPackage: String? = null
+
+    override fun nxArgs(relativePath: String, importPath: String, tools: WorkspaceTools): List<String> =
+        buildJsLibNxArgs(
+            name = libName, relativePath = relativePath, tools = tools, skipTests = true,
+            publishable = publishable, importPath = importPath,
+        )
+
+    override fun customFiles(relativePath: String, naming: AngularNaming): List<PreviewEntry> {
+        val inputKebab = NamingUtils.toKebabCase(name)
+
+        return listOf(
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$inputKebab.model.ts"),
+            PreviewEntry("UPDATE", "$relativePath/src/index.ts"),
+        )
     }
 
-    private fun overwriteFile(dir: VirtualFile, fileName: String, content: String) {
-        val existing = dir.findChild(fileName)
-        if (existing != null) {
-            existing.setBinaryContent(content.toByteArray())
-        } else {
-            createFile(dir, fileName, content)
-        }
-    }
+    override fun generate(project: Project, libRoot: VirtualFile, naming: AngularNaming): VirtualFile =
+        ModelLibGenerator(project).generate(libRoot, name)
 }
