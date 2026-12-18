@@ -1,13 +1,17 @@
 package com.ngscaffolder.generators
 
+import com.google.gson.JsonParser
+import com.intellij.execution.CommandLineUtil
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessListener
+import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
+import java.io.File
 
 data class NxResult(val success: Boolean, val output: String)
 
@@ -23,9 +27,10 @@ data class WorkspaceTools(
     val hasPrettier: Boolean,
     val testRunner: TestRunner,
     val nxMajorVersion: Int,
+    val angularTestRunner: String? = testRunner.cliValue,
 )
 
-class NxCliRunner {
+open class NxCliRunner {
 
     private val log = Logger.getInstance(NxCliRunner::class.java)
 
@@ -39,6 +44,8 @@ class NxCliRunner {
     }
 
     fun detectWorkspaceTools(workspaceRoot: VirtualFile): WorkspaceTools {
+        val testRunner = detectTestRunner(workspaceRoot)
+
         return WorkspaceTools(
             hasEslint = hasAnyFile(workspaceRoot,
                 ".eslintrc.json", ".eslintrc.js", ".eslintrc.yaml", ".eslintrc.yml",
@@ -49,9 +56,38 @@ class NxCliRunner {
             hasPrettier = hasAnyFile(workspaceRoot,
                 ".prettierrc", ".prettierrc.json", ".prettierrc.js", ".prettierrc.yaml", ".prettierrc.yml",
                 "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs"),
-            testRunner = detectTestRunner(workspaceRoot),
+            testRunner = testRunner,
             nxMajorVersion = detectNxMajorVersion(workspaceRoot),
+            angularTestRunner = detectAngularTestRunner(workspaceRoot, testRunner),
         )
+    }
+
+    // Nx 24 replaced the Angular library's "vitest" runner with "vitest-angular" and "vitest-analog" and picks one itself.
+    private fun detectAngularTestRunner(workspaceRoot: VirtualFile, testRunner: TestRunner): String? {
+        if (testRunner != TestRunner.VITEST) return testRunner.cliValue
+
+        val allowedRunners = readAngularLibraryTestRunners(workspaceRoot)
+        val hasOnlyVitestVariants = "vitest" !in allowedRunners && allowedRunners.any { it.startsWith("vitest-") }
+
+        return if (hasOnlyVitestVariants) null else testRunner.cliValue
+    }
+
+    private fun readAngularLibraryTestRunners(workspaceRoot: VirtualFile): List<String> {
+        val angularPlugin = File(workspaceRoot.path, "node_modules/@nx/angular")
+        val schema = listOf("src/generators/library/schema.json", "dist/src/generators/library/schema.json")
+            .map { File(angularPlugin, it) }
+            .firstOrNull { it.isFile } ?: return emptyList()
+
+        return try {
+            JsonParser.parseString(schema.readText()).asJsonObject
+                .getAsJsonObject("properties")
+                ?.getAsJsonObject("unitTestRunner")
+                ?.getAsJsonArray("enum")
+                ?.map { it.asString }
+                ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun detectTestRunner(workspaceRoot: VirtualFile): TestRunner {
@@ -70,18 +106,12 @@ class NxCliRunner {
     }
 
     private fun detectNxMajorVersion(workspaceRoot: VirtualFile): Int {
-        try {
-            val pkgJson = workspaceRoot.findChild("node_modules")
-                ?.findChild("nx")?.findChild("package.json") ?: return 0
-            val content = String(pkgJson.contentsToByteArray())
-            val versionMatch = Regex("\"version\"\\s*:\\s*\"(\\d+)").find(content)
-            return versionMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        } catch (_: Exception) {
-            return 0
-        }
+        val content = readNxPackageJson(workspaceRoot) ?: return 0
+        val versionMatch = Regex("\"version\"\\s*:\\s*\"(\\d+)").find(content)
+        return versionMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
-    fun runGenerate(
+    open fun runGenerate(
         workspaceRoot: VirtualFile,
         generator: String,
         args: List<String>,
@@ -94,19 +124,21 @@ class NxCliRunner {
         allArgs.add("--skipPackageJson")
 
         val nxJs = findNxJsEntry(workspaceRoot)
-        val nodePath = if (nxJs != null) resolveNodePath() else null
+        val nodePath = if (nxJs != null) NodeResolver.nodePath() else null
         log.info("NgNxScaffolder: nxJs=$nxJs, nodePath=$nodePath")
         val commandLine = if (nxJs != null && nodePath != null) {
             GeneralCommandLine(nodePath)
                 .withParameters(listOf(nxJs) + allArgs)
         } else {
             GeneralCommandLine("/bin/sh")
-                .withParameters(listOf("-l", "-c", "npx nx " + allArgs.joinToString(" ") { "'$it'" }))
+                .withParameters(listOf("-l", "-c", npxCommand(allArgs)))
         }
         commandLine
             .withWorkDirectory(workspaceRoot.path)
             .withCharset(Charsets.UTF_8)
-        commandLine.environment.putAll(shellEnvironment())
+        commandLine.environment.putAll(NodeResolver.shellEnvironment())
+        commandLine.environment["NO_COLOR"] = "1"
+        commandLine.environment["FORCE_COLOR"] = "0"
         log.info("NgNxScaffolder: command=${commandLine.commandLineString}")
 
         return try {
@@ -121,103 +153,69 @@ class NxCliRunner {
                     }
                 })
             }
-            val result = handler.runProcess(120_000)
-            val combinedOutput = result.stdout + result.stderr
-            val isDeprecationWarning = result.exitCode == 1
-                && combinedOutput.contains("In Nx 19, generating projects will no longer derive")
-            val success = result.exitCode == 0 || isDeprecationWarning
-            val output = if (success) result.stdout else result.stderr.ifBlank { result.stdout }
-            log.info("NgNxScaffolder: exitCode=${result.exitCode}, success=$success, output=${output.take(500)}")
-            NxResult(success = success, output = output)
+            val result = if (indicator != null) {
+                handler.runProcessWithProgressIndicator(indicator, NX_TIMEOUT_MS)
+            } else {
+                handler.runProcess(NX_TIMEOUT_MS)
+            }
+
+            toNxResult(result)
         } catch (e: Exception) {
             NxResult(success = false, output = e.message ?: "Failed to run nx command")
         }
     }
 
-    private fun resolveNodePath(): String? {
-        // Prefer the user's interactive shell-resolved node (nvm/fnm/volta) over system installs,
-        // which can break after brew upgrade (e.g. icu4c version mismatch).
-        // IntelliJ launched from Dock has a minimal env — nvm init is in .zshrc (interactive),
-        // so we must use zsh -i -l to load it.
-        val shells = listOf("/bin/zsh", "/bin/bash", "/bin/sh")
-        for (shell in shells) {
-            if (!java.io.File(shell).canExecute()) continue
-            try {
-                val proc = ProcessBuilder(shell, "-i", "-l", "-c", "which node")
-                    .redirectErrorStream(true)
-                    .start()
-                val path = proc.inputStream.bufferedReader().readText().trim()
-                proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-                val isValid = proc.exitValue() == 0 && path.isNotEmpty()
-                    && !path.contains("not found")
-                if (isValid && java.io.File(path).canExecute()) {
-                    log.info("NgNxScaffolder: resolved node via $shell -> $path")
-                    return path
-                }
-            } catch (_: Exception) { /* try next shell */ }
+    private fun toNxResult(result: ProcessOutput): NxResult {
+        if (result.isCancelled) return NxResult(success = false, output = "nx generate was cancelled.")
+
+        if (result.isTimeout) {
+            return NxResult(success = false, output = "nx did not finish within ${NX_TIMEOUT_MS / 1000} seconds and was stopped.")
         }
 
-        // Direct lookup for nvm/fnm/volta managed node
-        val home = System.getProperty("user.home")
-        val managerPaths = listOf(
-            "$home/.nvm/current/bin/node",
-            "$home/.local/share/fnm/aliases/default/bin/node",
-            "$home/.volta/bin/node",
-        )
-        managerPaths.firstOrNull { java.io.File(it).canExecute() }?.let {
-            log.info("NgNxScaffolder: resolved node via manager path -> $it")
-            return it
+        val combinedOutput = result.stdout + result.stderr
+        val isDeprecationWarning = result.exitCode == 1
+            && combinedOutput.contains("In Nx 19, generating projects will no longer derive")
+        val success = result.exitCode == 0 || isDeprecationWarning
+        val output = if (success) {
+            result.stdout
+        } else {
+            listOf(result.stderr.trim(), result.stdout.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
         }
-
-        // Find latest nvm-installed node as last nvm fallback
-        val nvmVersionsDir = java.io.File("$home/.nvm/versions/node")
-        if (nvmVersionsDir.isDirectory) {
-            val latest = nvmVersionsDir.listFiles()
-                ?.filter { java.io.File(it, "bin/node").canExecute() }
-                ?.maxByOrNull { it.name }
-            if (latest != null) {
-                val path = "${latest.path}/bin/node"
-                log.info("NgNxScaffolder: resolved node via nvm versions scan -> $path")
-                return path
-            }
-        }
-
-        // System node as absolute last resort
-        val systemPaths = listOf("/usr/local/bin/node", "/opt/homebrew/bin/node")
-        return systemPaths.firstOrNull { java.io.File(it).canExecute() }?.also {
-            log.info("NgNxScaffolder: resolved node via system path -> $it")
-        }
+        log.info("NgNxScaffolder: exitCode=${result.exitCode}, success=$success, output=${output.take(500)}")
+        return NxResult(success = success, output = output)
     }
 
-    private fun shellEnvironment(): Map<String, String> {
+    private fun readNxPackageJson(workspaceRoot: VirtualFile): String? {
+        val packageJson = File(workspaceRoot.path, "node_modules/nx/package.json")
+
         return try {
-            val shell = listOf("/bin/zsh", "/bin/bash", "/bin/sh")
-                .first { java.io.File(it).canExecute() }
-            val proc = ProcessBuilder(shell, "-i", "-l", "-c", "env")
-                .redirectErrorStream(true)
-                .start()
-            val env = mutableMapOf<String, String>()
-            proc.inputStream.bufferedReader().forEachLine { line ->
-                val idx = line.indexOf('=')
-                if (idx > 0) {
-                    env[line.substring(0, idx)] = line.substring(idx + 1)
-                }
-            }
-            proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-            env
+            if (packageJson.isFile) packageJson.readText() else null
         } catch (_: Exception) {
-            System.getenv()
+            null
         }
     }
 
+    // Nx 24 moved its entry to dist/bin/nx.js. Older versions ship bin/nx.js.
     private fun findNxJsEntry(workspaceRoot: VirtualFile): String? {
-        val nxDir = workspaceRoot.findChild("node_modules")?.findChild("nx") ?: return null
-        val binDir = nxDir.findChild("bin") ?: return null
-        val nxJs = binDir.findChild("nx.js") ?: return null
-        return nxJs.path
+        val nxDir = File(workspaceRoot.path, "node_modules/nx")
+        val declaredEntry = readNxPackageJson(workspaceRoot)
+            ?.let { Regex("\"bin\"\\s*:\\s*\\{[^}]*\"nx\"\\s*:\\s*\"([^\"]+)\"").find(it) }
+            ?.groupValues?.get(1)
+
+        return listOfNotNull(declaredEntry, "bin/nx.js")
+            .map { nxDir.resolve(it).normalize() }
+            .firstOrNull { it.isFile }
+            ?.path
     }
 
     private fun hasAnyFile(dir: VirtualFile, vararg names: String): Boolean {
         return names.any { dir.findChild(it) != null }
+    }
+
+    companion object {
+        private const val NX_TIMEOUT_MS = 120_000
+
+        internal fun npxCommand(args: List<String>): String =
+            "npx nx " + args.joinToString(" ") { CommandLineUtil.posixQuote(it) }
     }
 }

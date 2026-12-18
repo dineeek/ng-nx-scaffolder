@@ -4,8 +4,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core'
   selector: '${PREFIX}-${FILE_NAME}',
   standalone: true,
   imports: [],
-  templateUrl: './${FILE_NAME}.component.html',
-  styleUrls: ['./${FILE_NAME}.component.scss'],
+  templateUrl: './${COMPONENT_FILE}.html',
+  styleUrls: ['./${COMPONENT_FILE}.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ${CLASS_NAME}Component {}
+export class ${COMPONENT_CLASS} {}

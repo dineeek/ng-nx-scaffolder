@@ -46,8 +46,9 @@ class NamingUtilsTest {
     }
 
     @Test
-    fun `toDotCase from kebab`() {
-        assertEquals("user.profile", NamingUtils.toDotCase("user-profile"))
+    fun `toConstantCase from kebab`() {
+        assertEquals("USER_PROFILE", NamingUtils.toConstantCase("user-profile"))
+        assertEquals("ORDERS", NamingUtils.toConstantCase("orders"))
     }
 
     @Test

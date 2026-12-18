@@ -4,6 +4,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import kotlin.io.path.createTempDirectory
 
 class NxCliRunnerTest : BasePlatformTestCase() {
 
@@ -12,7 +13,7 @@ class NxCliRunnerTest : BasePlatformTestCase() {
 
     override fun setUp() {
         super.setUp()
-        tempRoot = createTempDir("nx-test")
+        tempRoot = createTempDirectory("nx-test").toFile()
     }
 
     override fun tearDown() {
@@ -136,5 +137,75 @@ class NxCliRunnerTest : BasePlatformTestCase() {
 
         val vf = refreshVfs(ws)!!
         assertEquals(TestRunner.NONE, runner.detectWorkspaceTools(vf).testRunner)
+    }
+
+    // --- angular library test runner ---
+
+    fun testAngularRunnerIsJestInAJestWorkspace() {
+        val ws = File(tempRoot, "ws-angular-jest").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+        File(ws, "jest.preset.js").createNewFile()
+
+        val vf = refreshVfs(ws)!!
+        assertEquals("jest", runner.detectWorkspaceTools(vf).angularTestRunner)
+    }
+
+    fun testAngularRunnerIsVitestWhenTheGeneratorOffersIt() {
+        val ws = File(tempRoot, "ws-angular-vitest").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+        File(ws, "vitest.config.mts").createNewFile()
+        writeAngularLibrarySchema(ws, "src/generators/library", "[\"jest\", \"vitest\", \"none\"]")
+
+        val vf = refreshVfs(ws)!!
+        assertEquals("vitest", runner.detectWorkspaceTools(vf).angularTestRunner)
+    }
+
+    fun testAngularRunnerIsLeftToNxWhenTheGeneratorOnlyOffersVitestVariants() {
+        val ws = File(tempRoot, "ws-angular-vitest-variants").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+        File(ws, "vitest.config.mts").createNewFile()
+        writeAngularLibrarySchema(
+            ws,
+            "dist/src/generators/library",
+            "[\"vitest-angular\", \"vitest-analog\", \"jest\", \"none\"]",
+        )
+
+        val vf = refreshVfs(ws)!!
+        assertNull(runner.detectWorkspaceTools(vf).angularTestRunner)
+    }
+
+    fun testAngularRunnerIsVitestWhenTheGeneratorSchemaIsMissing() {
+        val ws = File(tempRoot, "ws-angular-vitest-no-schema").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+        File(ws, "vitest.config.mts").createNewFile()
+
+        val vf = refreshVfs(ws)!!
+        assertEquals("vitest", runner.detectWorkspaceTools(vf).angularTestRunner)
+    }
+
+    private fun writeAngularLibrarySchema(ws: File, generatorDir: String, testRunners: String) {
+        val schema = File(ws, "node_modules/@nx/angular/$generatorDir/schema.json")
+        schema.parentFile.mkdirs()
+        schema.writeText("{ \"properties\": { \"unitTestRunner\": { \"type\": \"string\", \"enum\": $testRunners } } }\n")
+    }
+
+    // --- nx version detection ---
+
+    fun testReadsTheNxMajorVersionFromNodeModules() {
+        val ws = File(tempRoot, "ws-nx-version").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+        File(ws, "node_modules/nx").mkdirs()
+        File(ws, "node_modules/nx/package.json").writeText("{ \"name\": \"nx\", \"version\": \"24.1.1\" }\n")
+
+        val vf = refreshVfs(ws)!!
+        assertEquals(24, runner.detectWorkspaceTools(vf).nxMajorVersion)
+    }
+
+    fun testNxMajorVersionIsZeroWithoutNodeModules() {
+        val ws = File(tempRoot, "ws-no-nx").apply { mkdirs() }
+        File(ws, "nx.json").createNewFile()
+
+        val vf = refreshVfs(ws)!!
+        assertEquals(0, runner.detectWorkspaceTools(vf).nxMajorVersion)
     }
 }

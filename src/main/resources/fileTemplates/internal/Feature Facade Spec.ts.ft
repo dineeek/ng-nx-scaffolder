@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing'
-import { ${FACADE_CLASS} } from './${FACADE_NAME}.service'
+import { ${FACADE_CLASS} } from './${FACADE_FILE}'
 #if(${HAS_STORE} == "true")
 import { ${STORE_CLASS} } from '../store/${STORE_NAME}.store'
 #end

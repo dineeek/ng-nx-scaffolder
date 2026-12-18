@@ -2,6 +2,10 @@ package com.ngscaffolder.util
 
 object NamingUtils {
 
+    private val kebabCase = Regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+
+    fun isKebabCase(name: String): Boolean = kebabCase.matches(name)
+
     /**
      * "my component" / "MyComponent" / "my-component" → "my-component"
      */
@@ -26,8 +30,8 @@ object NamingUtils {
         toPascalCase(input).replaceFirstChar { it.lowercase() }
 
     /**
-     * "my-component" → "my.component" (for selector-style dots)
+     * "my-component" / "MyComponent" → "MY_COMPONENT"
      */
-    fun toDotCase(input: String): String =
-        toKebabCase(input).replace("-", ".")
+    fun toConstantCase(input: String): String =
+        toKebabCase(input).replace("-", "_").uppercase()
 }

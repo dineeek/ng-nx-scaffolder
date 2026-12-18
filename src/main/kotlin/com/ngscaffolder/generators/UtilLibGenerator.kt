@@ -3,6 +3,7 @@ package com.ngscaffolder.generators
 import com.intellij.ide.fileTemplates.FileTemplateManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.ngscaffolder.dialogs.PreviewEntry
 import com.ngscaffolder.util.NamingUtils
 import java.util.*
 
@@ -31,18 +32,33 @@ class UtilLibGenerator(private val project: Project) {
 
         return utilDir.findChild("$kebab.util.ts")!!
     }
+}
 
-    private fun createFile(dir: VirtualFile, fileName: String, content: String) {
-        val file = dir.createChildData(this, fileName)
-        file.setBinaryContent(content.toByteArray())
+class UtilLibScaffold(
+    private val name: String,
+    override val libName: String,
+    private val publishable: Boolean,
+    override val nxGenerator: String,
+) : LibScaffold {
+
+    override val typeLabel = "util"
+    override val requiredBuildPackage = if (publishable) NG_PACKAGR else null
+
+    override fun nxArgs(relativePath: String, importPath: String, tools: WorkspaceTools): List<String> = buildNxArgs(
+        name = libName, relativePath = relativePath, tools = tools,
+        publishable = publishable, importPath = importPath,
+    )
+
+    override fun customFiles(relativePath: String, naming: AngularNaming): List<PreviewEntry> {
+        val inputKebab = NamingUtils.toKebabCase(name)
+
+        return listOf(
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$inputKebab.util.ts"),
+            PreviewEntry("CREATE", "$relativePath/src/lib/$inputKebab/$inputKebab.util.spec.ts"),
+            PreviewEntry("UPDATE", "$relativePath/src/index.ts"),
+        )
     }
 
-    private fun overwriteFile(dir: VirtualFile, fileName: String, content: String) {
-        val existing = dir.findChild(fileName)
-        if (existing != null) {
-            existing.setBinaryContent(content.toByteArray())
-        } else {
-            createFile(dir, fileName, content)
-        }
-    }
+    override fun generate(project: Project, libRoot: VirtualFile, naming: AngularNaming): VirtualFile =
+        UtilLibGenerator(project).generate(libRoot, name)
 }
